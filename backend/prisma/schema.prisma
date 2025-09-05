@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+//////////////////////
+// Enums
+//////////////////////
+enum Role {
+  ADMIN
+  FARMER
+  CLIENT
+}
+
+enum Courier {
+  CARGUS
+  SAMEDAY
+  FAN_COURIER
+}
+
+enum Status {
+  PLACED
+  ACCEPTED
+  PREPARING
+  SHIPPING
+  DELIVERED
+  CANCELED
+}
+
+//////////////////////
+// User / Account
+//////////////////////
+model User {
+  id           String     @id @default(uuid())
+  lastName     String
+  firstName    String
+  email        String     @unique
+  password     String
+  role         Role       @default(CLIENT)
+  avatarImage  String?
+  phone        String
+  addresses    Address[]  @relation("UserAddresses")
+  products     Product[]  @relation("UserProducts")
+  orders       Order[]    @relation("UserOrders")   // comenzile plasate de client
+  carts        Cart[]     @relation("UserCarts")    // coșurile user-ului
+  score        Float      @default(0)
+  isBanned     Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  amountOfMoney Int?      @default(0)
+}
+
+//////////////////////
+// Addresses
+//////////////////////
+model Address {
+  id        String   @id @default(uuid())
+  address   String
+  zipcode   String
+  country   String   @default("Romania")
+  county    String
+  locality  String
+  isMain    Boolean  @default(false)
+  user      User     @relation("UserAddresses", fields: [userId], references: [id])
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+//////////////////////
+// Products
+//////////////////////
+model Product {
+  id          String      @id @default(uuid())
+  name        String
+  description String
+  priceCents  Int
+  stock       Int
+  images      String[]
+  isActive    Boolean     @default(true)
+  user        User        @relation("UserProducts", fields: [userId], references: [id])
+  userId      String
+  category    Category    @relation("ProductCategory", fields: [categoryId], references: [id])
+  categoryId  String
+  reviews     Review[]    @relation("ProductReview")
+  orderItems  OrderItem[] 
+  cartItems   CartItem[] 
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+//////////////////////
+// Categories
+//////////////////////
+model Category {
+  id        String    @id @default(uuid())
+  name      String
+  products  Product[] @relation("ProductCategory")
+  image     String?
+}
+
+//////////////////////
+// Orders
+//////////////////////
+model Order {
+  id              String                 @id @default(uuid())
+  client          User                   @relation("UserOrders", fields: [clientId], references: [id])
+  clientId        String
+  farmerId        String
+  orderItems      OrderItem[]            @relation("OrderOrderItems")
+  totalPriceCents Int
+  courier         Courier                @default(CARGUS)
+  isPayed         Boolean                @default(false)
+  status          Status                 @default(PLACED)
+  history         OrderStatusHistory[]
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  order     Order    @relation("OrderOrderItems", fields: [orderId], references: [id])
+  orderId   String
+  product   Product  @relation(fields: [productId], references: [id])
+  productId String
+  quantity  Int
+  unitPrice Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OrderStatusHistory {
+  id        String   @id @default(uuid())
+  order     Order    @relation(fields: [orderId], references: [id])
+  orderId   String
+  status    Status
+  changedAt DateTime @default(now())
+}
+
+//////////////////////
+// Cart
+//////////////////////
+model Cart {
+  id        String     @id @default(uuid())
+  user      User       @relation("UserCarts", fields: [userId], references: [id])
+  userId    String
+  items     CartItem[]
+  priceCents Int        @default(0)
+  farmerId  String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  cart      Cart     @relation(fields: [cartId], references: [id])
+  cartId    String
+  product   Product  @relation(fields: [productId], references: [id])
+  productId String
+  quantity  Int      @default(1)
+  pricePerUnit Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+//////////////////////
+// Reviews
+//////////////////////
+model Review {
+  id        String   @id @default(uuid())
+  product   Product  @relation("ProductReview", fields: [productId], references: [id])
+  productId String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+}
